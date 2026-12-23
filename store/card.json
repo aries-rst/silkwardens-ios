@@ -1,0 +1,28 @@
+{
+ "loc": {
+  "en-US": {
+   "name": "Wardens of the Silk Road",
+   "sub": "Tower defense strategy game",
+   "kw": "td,castle,archers,medieval,offline,fortress,catapult,battle,war,siege,kingdom,army,hero,asia,upgrade",
+   "promo": "Defend 34 ancient cities with archers, crossbowmen, fire towers and catapults. 48 weapons, bosses and no internet needed.",
+   "desc": "Looking for a tower defense game where you defend the ancient cities of the Silk Road? Place your troops, upgrade your weapons and keep the enemy away from the fortress gates.\n\nCaravans travel the Great Silk Road, while horsemen, battering rams and siege towers close in. Pick the spots for archers, crossbowmen, fire towers and catapults, swap weapons in the middle of a battle, and use the arrow rain, poisoned spikes and fire pots at the right moment.\n\n34 ANCIENT CITIES\nTravel from Kokand and Shash to Babylon, Troy and Anuradhapura. Every city has 4 difficulty levels and up to three stars per victory.\n\n4 SQUADS, 48 WEAPONS\nArchers, crossbowmen, fire towers and catapults, each with 12 weapons. Upgrade them from bronze to gold and choose the best set before a battle.\n\nTRAINING\nSkills and levels make your troops stronger, and the hero on the gate shoots together with you.\n\nA LIVING BATTLEFIELD\nA fence in front of the fortress, a camel caravan with bonuses, infantry, armored cavalry, chariots, rams, siege towers and mighty bosses.\n\nCHESTS WITHOUT REAL MONEY\nWeapons and supplies come from chests that are bought only with coins earned in battles. Every fifth city gives a free chest.\n\nWorks offline. No account needed. The game is in English, Russian and Uzbek.\n\nFree to play, contains ads. The one-time Premium purchase removes banners and ads between battles for good.\n\nPrivacy policy: https://arestilabs.com/privacy\nTerms of use: https://arestilabs.com/terms",
+   "iap": [
+    "Premium",
+    "Removes banners and ads between battles"
+   ]
+  },
+  "ru": {
+   "name": "Хранители Шёлкового пути",
+   "sub": "Защита башен и крепостей",
+   "kw": "tower defense,стратегия,лучники,офлайн,без интернета,осада,катапульта,битва,замок,оборона,война",
+   "promo": "Защитите 34 древних города: лучники, арбалетчики, огненные башни и катапульты. 48 видов оружия, боссы, игра без интернета.",
+   "desc": "Ищете стратегию в жанре защиты башен, где нужно отстоять древние города Шёлкового пути? Расставляйте бойцов, улучшайте оружие и не пускайте врагов к воротам крепости.\n\nКараваны идут по Великому Шёлковому пути, а к воротам уже подступают всадники, тараны и осадные башни. Выберите места для лучников, арбалетчиков, огненных башен и катапульт, смените оружие прямо в бою и вовремя пустите в ход дождь стрел, отравленные шипы и огненный горшок.\n\n34 ДРЕВНИХ ГОРОДА\nОт Коканда и Шоша до Вавилона, Трои и Анурадхапуры. В каждом городе 4 уровня сложности и до трёх звёзд за победу.\n\n4 ОТРЯДА, 48 ВИДОВ ОРУЖИЯ\nЛучники, арбалетчики, огненные башни и катапульты, у каждого отряда по 12 видов оружия. Улучшайте его от бронзы до золота и собирайте лучший набор перед боем.\n\nТРЕНИРОВКА\nНавыки и уровни делают бойцов сильнее, а герой на воротах стреляет вместе с вами.\n\nЖИВОЕ ПОЛЕ БОЯ\nОграда перед крепостью, караван верблюдов с бонусами, пехота, конница в доспехах, колесницы, тараны, осадные башни и могучие боссы.\n\nСУНДУКИ БЕЗ РЕАЛЬНЫХ ДЕНЕГ\nОружие и припасы достаются из сундуков, которые покупаются только за монеты, заработанные в боях. За каждый пятый город сундук в подарок.\n\nРаботает без интернета, регистрация не нужна. Игра на русском, узбекском и английском языках.\n\nИгра бесплатная, есть реклама. Разовая покупка «Премиум» навсегда убирает баннеры и рекламу между боями.\n\nПолитика конфиденциальности: https://arestilabs.com/privacy\nУсловия использования: https://arestilabs.com/terms",
+   "iap": [
+    "Премиум",
+    "Убирает баннеры и рекламу между боями"
+   ]
+  }
+ },
+ "notes": "Wardens of the Silk Road is a single-player tower defense game: 34 cities, 4 squads, 48 weapons. The battle logic, levels and pictures were made for this game; it works offline.\n\nHOW TO USE (no account, no login, no demo credentials):\n1. Launch the app and choose a language (English, Russian or Uzbek; it can be changed later in the settings).\n2. Camp: tab \"Battle\" - choose a city and a difficulty, tap \"To battle\".\n3. In the battle tap a stone place to put a squad, tap a squad to change its weapon, tap the wave button to call the enemies. The buttons at the edge are the arrow rain, spikes and fire pot. Defend the gate until the last wave.\n4. The other camp tabs: Arsenal (weapons), Chests, Training, Supplies.\n\nPAID FEATURE: gear button > \"Premium\" (the only In-App Purchase, non-consumable com.ariesrst.silkwardens.app.premium). It removes banners and ads between battles. \"Restore purchase\" is next to it.\n\nCHESTS: they contain random weapons and supplies and are bought ONLY with in-game coins earned in battles or with a rewarded video. Coins and chests are never sold for real money. The chances are shown on every chest.\n\nEXTERNAL SERVICES: Apple StoreKit and Google AdMob (banner in the camp, an interstitial after every third battle, a voluntary rewarded video for 300 coins; the consent form and the App Tracking Transparency question are shown first). No analytics of our own, no accounts, no user-generated content. \"All our games\" opens our web site.\n\nREGIONAL DIFFERENCES: none. REGULATED / THIRD-PARTY MATERIAL: none.",
+ "iapNote": "Camp > gear button > Premium. Removes banners and ads between battles. One-time purchase; Restore purchase is next to it."
+}

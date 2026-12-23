@@ -169,8 +169,9 @@ enum Core {
         let raw = (0..<W).map { L.waveSize * Double(W) * weight($0) / sum }
         var sizes = raw.map { Int($0.rounded(.down)) }
         let rest = Int(L.waveSize * Double(W)) - sizes.reduce(0, +)
-        let order = raw.enumerated().map { ($0.element - $0.element.rounded(.down), $0.offset) }.sorted { $0.0 == $1.0 ? $0.1 < $1.1 : $0.0 > $1.0 }
-        for o in order.prefix(rest) { sizes[o.1] += 1 }
+        let part: [Double] = raw.map { (v: Double) -> Double in v - v.rounded(.down) }
+        let order: [Int] = Array(0..<part.count).sorted { (a: Int, b: Int) -> Bool in part[a] == part[b] ? a < b : part[a] > part[b] }
+        for o in order.prefix(rest) { sizes[o] += 1 }
         return sizes.enumerated().map { j, size in
             let x = W > 1 ? Double(j) / Double(W - 1) * Double(T.count - 1) : 0, i0 = Int(x.rounded(.down)), i1 = min(i0 + 1, T.count - 1), f = x - Double(i0)
             let tpl = f < 0.5 ? T[i0] : T[i1], base = tpl.groups.reduce(0) { $0 + $1.n }

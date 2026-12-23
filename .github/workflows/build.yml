@@ -43,7 +43,7 @@ jobs:
           set -o pipefail
           xcodebuild build -project SilkWardens.xcodeproj -scheme SilkWardens -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1 || true
-          grep -E "error:|warning: .*(deprecat|unused)|BUILD (SUCCEEDED|FAILED)" "$RUNNER_TEMP/build.log" | sort -u | head -80 | tee "$RUNNER_TEMP/build.txt"
+          grep -E "error:|warning: .*(deprecat|unused)|took [0-9]+ms|BUILD (SUCCEEDED|FAILED)" "$RUNNER_TEMP/build.log" | sort -u | head -80 | tee "$RUNNER_TEMP/build.txt"
 
       - name: Screenshots
         timeout-minutes: 25
