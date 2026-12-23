@@ -28,14 +28,19 @@ enum Shots {
             for t in TD.types { let k = TD.units[t]!.weapons[t == "archer" ? 5 : 4].id; m.demoWeapon(t, k); m.demoWeapon(t, TD.units[t]!.weapons[2].id) }
             m.addCoins(24680 - m.data.coins)
         }
-        func fight(_ n: Int, _ d: String, _ sec: Int, _ place: [(Int, String, Int)], _ then: @escaping (BattleCtl) -> Void = { _ in }) {
+        func fight(_ n: Int, _ d: String, _ sec: Int, _ place: [(Int, String, Int)], boss: Bool = false, _ then: @escaping (BattleCtl) -> Void = { _ in }) {
             app.city = n; app.diff = d; app.play()
             guard let b = app.battle else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                 let g = b.g; g.coins += 5000
                 for (i, t, w) in place { Core.place(g, i, t); let ws = g.weapons[t]!; Core.swap(g, i, ws[min(w, ws.count - 1)]) }
                 Core.buyFence(g); Core.buyFence(g); g.coins = 236
-                for i in 0..<(sec * 60) { if i % 900 == 0 { Core.callWave(g) }; Core.update(g, 1.0 / 60); g.events.removeAll() }
+                g.stats.stakes = 1; g.stats.swaps = 1; g.stats.pot = 1; g.stakesStock = 24; g.potStock = 5
+                for i in 0..<(sec * 60) {
+                    if i % 900 == 0 { Core.callWave(g) }
+                    Core.update(g, 1.0 / 60); g.events.removeAll(); g.lives = 20
+                    if boss && g.enemies.contains(where: { $0.def.boss && $0.x > 3 && $0.x < 11 && $0.y > 1.5 && $0.y < 6 }) { break }
+                }
                 b.shot(then)
             }
         }
@@ -45,7 +50,9 @@ enum Shots {
         case "start", "camp": app.city = x[0] == "camp" ? 6 : 1; app.changed()
         case "battle": fight(6, "normal", 34, squad)
         case "battle2": fight(12, "normal", 47, squad) { b in let g = b.g; if let e = g.enemies.first(where: { $0.x > 3 }) { Core.throwPot(g, e.x, e.y); Core.castRain(g, e.x + 1, e.y); Core.releaseRain(g) } }
-        case "boss": fight(11, "normal", 100, squad)
+        case "boss": fight(24, "normal", 400, squad, boss: true)
+        case "boss2": fight(17, "normal", 400, squad, boss: true)
+        case "battle3": fight(9, "normal", 40, squad)
         case "menu": fight(6, "normal", 12, Array(squad.prefix(5))) { b in b.open(.free(b.g.pads[6])) }
         case "swap": fight(6, "normal", 12, squad) { b in b.open(.unit(b.g.pads[0])) }
         case "enemy": app.city = 7; app.play(); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { app.battle?.info(["shield", "iron", "horsearcher", "chariot"], Str.t("newEnemies")) }

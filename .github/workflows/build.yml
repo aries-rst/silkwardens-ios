@@ -47,7 +47,7 @@ jobs:
           grep -E "error:|warning: .*(deprecat|unused)|took [0-9]+ms|BUILD (SUCCEEDED|FAILED)" "$RUNNER_TEMP/build.log" | sort -u | head -80 | tee "$RUNNER_TEMP/build.txt"
 
       - name: Screenshots
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: |
           mkdir -p "$RUNNER_TEMP/shots"; cp "$RUNNER_TEMP/build.txt" "$RUNNER_TEMP/shots/"; xcodebuild -version >> "$RUNNER_TEMP/shots/build.txt"
           grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/build.txt" || exit 0

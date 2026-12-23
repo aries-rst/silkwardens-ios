@@ -1,5 +1,5 @@
 """Starts the app in the simulator on the asked screens and saves pictures: shots.py App.app outdir sudoku_ru go_en ..."""
-import json, subprocess, sys, time
+import json, os, subprocess, sys, time
 app, out, names = sys.argv[1], sys.argv[2], sys.argv[3:]
 def sh(*a, **k): return subprocess.run(a, capture_output=True, text=True, **k)
 rt = [r for r in json.loads(sh("xcrun", "simctl", "list", "runtimes", "-j").stdout)["runtimes"] if r["isAvailable"] and r["platform"] == "iOS"]
@@ -12,6 +12,11 @@ sh("xcrun", "simctl", "status_bar", u, "override", "--time", "9:41", "--batteryS
 print(sh("xcrun", "simctl", "install", u, app).stderr); b = "com.aries-rst.silkwardens.app"
 for n in names:
     sh("xcrun", "simctl", "terminate", u, b); e = sh("xcrun", "simctl", "launch", u, b, "-shot", n).stderr
-    time.sleep(11 if "boss" in n or "battle" in n or "win" in n else 8); e += sh("xcrun", "simctl", "io", u, "screenshot", "--type=png", f"{out}/{n}.png").stderr
+    p = f"{out}/{n}.png"
+    for _ in range(20):  # a slow machine shows the empty launch screen for a while
+        time.sleep(4); e2 = sh("xcrun", "simctl", "io", u, "screenshot", "--type=png", p).stderr
+        if os.path.exists(p) and os.path.getsize(p) > 150000: break
+    time.sleep(14 if n.split("_")[0] not in ("camp", "start", "arsenal", "weapon", "chests", "train", "items", "settings") else 5)
+    e += sh("xcrun", "simctl", "io", u, "screenshot", "--type=png", p).stderr
     print(n, "" if "Wrote" in e else e)
 print(sh("bash", "-c", "ls ~/Library/Logs/DiagnosticReports | grep -i silk").stdout)
