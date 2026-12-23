@@ -280,7 +280,7 @@ final class Render {
             items.append((p.y - 0.6, { c in
                 let q = self.at(c, p.x * U, p.y * U + 6), k = p.left / TD.skill.stakes.tiers[0].uses
                 self.ell(q, 0, 8, 32, 15, Gfx.rgba(222, 196, 130, 0.45))
-                if let b = Gfx.whole("stakes_\(k > 0.66 ? 0 : k > 0.33 ? 1 : 2)") { let f = min(66 / b.w, 46 / b.h); self.put(q, b, -b.w * f / 2, 20 - b.h * f, b.w * f, b.h * f) }
+                if let b = Gfx.whole("stakes_\(k > 0.66 ? 0 : k > 0.33 ? 1 : 2)") { let f: CGFloat = min(66 / b.w, 46 / b.h); self.put(q, b, -b.w * f / 2, 20 - b.h * f, b.w * f, b.h * f) }
             }))
         }
         for e in g.enemies where e.x > -0.9 && (e.def.haste != nil || e.def.guard != nil) {
