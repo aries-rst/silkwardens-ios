@@ -5,17 +5,18 @@ on:
     branches: [ main ]
     paths: [ 'SilkWardens/**', project.yml, 'tools/shots*', .github/workflows/build.yml ]
   workflow_dispatch:
-    inputs:
-      runner:
-        description: "macos-26, macos-15-intel (when the others are busy)"
-        default: macos-15-intel
 
 permissions:
   contents: write
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    # GitHub is often out of Mac machines: ask for several kinds, the first free one does the work
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
