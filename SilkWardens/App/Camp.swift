@@ -3,7 +3,13 @@ import SwiftUI
 /// The camp between battles: cities, arsenal, chests, training, supplies (port of CampScreen.kt with the look of the first version)
 struct CampView: View {
     @ObservedObject var app: App
-    @State private var tab = Shots.tab, unit = Shots.unit, open: String?, loot: Loot?, settings = false, help = false, sure = ""
+    @State private var tab = Shots.tab
+    @State private var unit = Shots.unit
+    @State private var open: String?
+    @State private var loot: Loot?
+    @State private var settings = false
+    @State private var help = false
+    @State private var sure = ""
     private var m: Meta { app.meta }
     private let tabs = [("tabBattle", "flag.fill"), ("tabArsenal", "shield.fill"), ("tabCrates", "shippingbox.fill"), ("tabTrain", "figure.archery"), ("tabItems", "flame.fill")]
     private func act(_ ok: Bool, _ s: String) { app.audio.play(ok ? s : "deny"); app.changed() }
