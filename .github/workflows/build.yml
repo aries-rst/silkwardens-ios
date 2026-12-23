@@ -1,0 +1,60 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'SilkWardens/**', project.yml, 'tools/shots*' ]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macos-26, macos-15-intel (when the others are busy)"
+        default: macos-26
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest available Xcode
+        run: |
+          LATEST=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -n 1)
+          sudo xcode-select -s "$LATEST/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Resolve Swift Package dependencies
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project SilkWardens.xcodeproj \
+            -scheme SilkWardens
+
+      - name: Build (unsigned, simulator)
+        run: |
+          set -o pipefail
+          xcodebuild build -project SilkWardens.xcodeproj -scheme SilkWardens -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1 || true
+          grep -E "error:|warning: .*(deprecat|unused)|BUILD (SUCCEEDED|FAILED)" "$RUNNER_TEMP/build.log" | sort -u | head -80 | tee "$RUNNER_TEMP/build.txt"
+
+      - name: Screenshots
+        timeout-minutes: 25
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"; cp "$RUNNER_TEMP/build.txt" "$RUNNER_TEMP/shots/"; xcodebuild -version >> "$RUNNER_TEMP/shots/build.txt"
+          grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/build.txt" || exit 0
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Debug-iphonesimulator/*.app | head -n 1)
+          python3 tools/shots.py "$APP" "$RUNNER_TEMP/shots" $(cat tools/shots.txt) || true
+
+      - name: Put the pictures into the branch "shots"
+        run: |
+          cd "$RUNNER_TEMP/shots"; git init -q -b shots; git config user.name ci; git config user.email ci@users.noreply.github.com; git add -A; git commit -qm "$GITHUB_SHA"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" shots
+          grep -q "BUILD SUCCEEDED" build.txt
