@@ -33,12 +33,20 @@ enum AdManager {
         Task { @MainActor in
             do { try await ConsentInformation.shared.requestConsentInfoUpdate(with: RequestParameters()); if let vc = topVC() { try await ConsentForm.loadAndPresentIfRequired(from: vc) } } catch {}
             if ATTrackingManager.trackingAuthorizationStatus == .notDetermined { _ = await ATTrackingManager.requestTrackingAuthorization() }
-            if !ConsentInformation.shared.canRequestAds || started { return }
+            if !ConsentInformation.shared.canRequestAds || started { asked = started; return } // no answer about consent (no network): ask again when the player comes back
             started = true; _ = await MobileAds.shared.start(); loadInter(); loadRewarded(); app.changed()
         }
     }
-    private static func loadInter() { InterstitialAd.load(with: INTERSTITIAL, request: Request()) { ad, _ in inter = ad } }
-    private static func loadRewarded() { RewardedAd.load(with: REWARDED, request: Request()) { ad, _ in rewarded = ad; app?.changed() } }
+    private static var tries = [0, 0]
+    private static func loadInter() { InterstitialAd.load(with: INTERSTITIAL, request: Request()) { ad, _ in inter = ad; again(0, ad != nil, loadInter) } }
+    private static func loadRewarded() { RewardedAd.load(with: REWARDED, request: Request()) { ad, _ in rewarded = ad; app?.changed(); again(1, ad != nil, loadRewarded) } }
+    /// there was no ad to show: try later, more and more rarely (1, 2, 4, 8, 16 minutes)
+    private static func again(_ i: Int, _ ok: Bool, _ load: @escaping () -> Void) {
+        if ok { tries[i] = 0; return }
+        if tries[i] >= 5 { return }
+        let wait = 60 * pow(2, Double(tries[i])); tries[i] += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if !premium && (i == 0 ? inter == nil : rewarded == nil) { load() } }
+    }
 
     /// Interstitial after every third battle, when the player leaves it. Always calls done.
     static func afterBattle(_ count: Int, _ done: @escaping () -> Void) {

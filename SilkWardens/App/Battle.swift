@@ -124,6 +124,13 @@ final class BattleCtl: NSObject, ObservableObject {
     func restart() {
         g = Game(diff, app.meta.kit(city)); result = nil; overAt = 0; ask = false; speed = 1; zoom = 1; panX = 0; panY = 0; acc = 0; warm(); app.audio.setTrack("camp"); pause(false)
     }
+    /// a tip about a skill stays for six seconds, once in a battle, and does not cover the road any longer
+    private var tips = [String: Double]()
+    private func tip(_ k: String) -> String? {
+        if g.wave > 0, tips[k] == nil { tips[k] = g.time }
+        if let t = tips[k], g.time - t > 6 { return nil }
+        return Str.t(k)
+    }
     /// a tip for a beginner, one at a time
     var hint: String? {
         if g.over != nil { return nil }
@@ -132,9 +139,9 @@ final class BattleCtl: NSObject, ObservableObject {
         if ui.place != nil { return Str.t("pickPad") }
         if case .none = menu {} else { return nil }
         if g.stats.built == 0 { return Str.t("coachPlace") }
-        if g.stats.swaps == 0 && g.pads.contains(where: { p in p.unit.map { u in g.weapons[u.type]!.contains { let c = Core.swapCost(u, $0); return c > 0 && g.coins >= c } } ?? false }) { return Str.t("coachSwap") }
-        if g.stats.stakes == 0 && g.wave >= 2 && g.stakesStock > 0 { return Str.t("coachStakes") }
-        if g.stats.pot == 0 && g.wave >= 3 && g.potStock > 0 && g.enemies.count > 8 { return Str.t("coachPot") }
+        if g.stats.swaps == 0 && g.pads.contains(where: { p in p.unit.map { u in g.weapons[u.type]!.contains { let c = Core.swapCost(u, $0); return c > 0 && g.coins >= c } } ?? false }), let t = tip("coachSwap") { return t }
+        if g.stats.stakes == 0 && g.wave >= 2 && g.stakesStock > 0, let t = tip("coachStakes") { return t }
+        if g.stats.pot == 0 && g.wave >= 3 && g.potStock > 0 && g.enemies.count > 8, let t = tip("coachPot") { return t }
         return nil
     }
     #if DEBUG
