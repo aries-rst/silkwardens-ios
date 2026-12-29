@@ -95,7 +95,7 @@ IID = iap["id"]; print("IAP", IID, iap["attributes"].get("state"))
 il = {l["attributes"]["locale"]: l["id"] for l in call("GET", f"/v2/inAppPurchases/{IID}/inAppPurchaseLocalizations").get("data", [])}
 for loc, t in T["loc"].items():
     at = {"name": t["iap"][0], "description": t["iap"][1]}; assert len(at["description"]) <= 55
-    if loc in il: call("PATCH", f"/v1/inAppPurchaseLocalizations/{il[loc]}", res("inAppPurchaseLocalizations", il[loc], at))
+    if loc in il: call("PATCH", f"/v1/inAppPurchaseLocalizations/{il[loc]}", res("inAppPurchaseLocalizations", il[loc], at), quiet=True)  # locked while Premium is in a draft submission
     else: call("POST", "/v1/inAppPurchaseLocalizations", res("inAppPurchaseLocalizations", None, dict(at, locale=loc), {"inAppPurchaseV2": ref("inAppPurchases", IID)}))
 if not call("GET", f"/v2/inAppPurchases/{IID}/iapPriceSchedule", quiet=True).get("data"):
     pt = [p for p in pages(f"/v2/inAppPurchases/{IID}/pricePoints?filter[territory]=USA&limit=200") if p["attributes"]["customerPrice"] == IAP_PRICE]
@@ -148,8 +148,12 @@ if g:
     for u in call("GET", "/v1/users?limit=100").get("data", []):
         q = u["attributes"]; print("user", q.get("roles"), "all apps:", q.get("allAppsVisible"), "tester:", (q.get("username") or "").lower() in people, "in the group:", (q.get("username") or "").lower() in inside)
     print("invited, not accepted yet:", len(call("GET", "/v1/userInvitations?limit=50", quiet=True).get("data", [])))
-bs = call("GET", f"/v1/builds?filter[app]={APP}&sort=-uploadedDate&limit=5").get("data", [])
+for _ in range(60):  # Apple needs time to process a fresh build; the wanted number is in card.json
+    bs = call("GET", f"/v1/builds?filter[app]={APP}&sort=-uploadedDate&limit=5").get("data", [])
+    if any(b["attributes"]["version"] == T["build"] and b["attributes"]["processingState"] != "PROCESSING" for b in bs): break
+    time.sleep(30)
 print("builds", [(b["attributes"]["version"], b["attributes"]["processingState"]) for b in bs])
-ok = next((b["id"] for b in bs if b["attributes"]["processingState"] == "VALID"), None)
-if ok: call("PATCH", f"/v1/appStoreVersions/{v}/relationships/build", {"data": ref("builds", ok)}); print("the newest build is put into the version")
+ok = next((b["id"] for b in bs if b["attributes"]["processingState"] == "VALID" and b["attributes"]["version"] == T["build"]), None)
+if ok: call("PATCH", f"/v1/appStoreVersions/{v}/relationships/build", {"data": ref("builds", ok)}); print("build", T["build"], "is put into the version")
+else: bad.append("build " + T["build"] + " is not ready")
 print("DONE, not submitted" if not bad else "DONE WITH ERRORS: " + ", ".join(bad)); sys.exit(1 if bad else 0)
