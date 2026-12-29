@@ -9,7 +9,7 @@ enum Shots {
     #endif
     static var active: Bool { name != nil }
     private static var key: String { String(name?.split(separator: "_").first ?? "") }
-    static var tab: Int { ["arsenal": 1, "weapon": 1, "chests": 2, "train": 3, "items": 4][key] ?? 0 }
+    static var tab: Int { ["arsenal": 1, "weapon": 1, "chests": 2, "train": 4, "items": 3][key] ?? 0 }
     static var unit: String { key == "train" ? "crossbow" : "archer" }
     static var weapon: String? { key == "weapon" ? "fire" : nil }
     static var settings: Bool { key == "settings" }
@@ -28,8 +28,8 @@ enum Shots {
             for t in TD.types { let k = TD.units[t]!.weapons[t == "archer" ? 5 : 4].id; m.demoWeapon(t, k); m.demoWeapon(t, TD.units[t]!.weapons[2].id) }
             m.addCoins(24680 - m.data.coins)
         }
-        func fight(_ n: Int, _ d: String, _ sec: Int, _ place: [(Int, String, Int)], boss: Bool = false, _ then: @escaping (BattleCtl) -> Void = { _ in }) {
-            app.city = n; app.diff = d; app.play()
+        func fight(_ n: Int, _ d: String, _ sec: Int, _ place: [(Int, String, Int)], boss: Bool = false, siege: Bool = false, _ then: @escaping (BattleCtl) -> Void = { _ in }) {
+            app.city = n; app.diff = d; if siege { app.playSiege() } else { app.play() }
             guard let b = app.battle else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                 let g = b.g; g.coins += 5000
@@ -56,6 +56,8 @@ enum Shots {
         case "menu": fight(6, "normal", 12, Array(squad.prefix(5))) { b in b.open(.free(b.g.pads[6])) }
         case "swap": fight(6, "normal", 12, squad) { b in b.open(.unit(b.g.pads[0])) }
         case "enemy": app.city = 7; app.play(); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { app.battle?.info(["shield", "iron", "horsearcher", "chariot"], Str.t("newEnemies")) }
+        case "siege": fight(6, "normal", 400, squad + [(7, "flamer", 1), (8, "archer", 2), (9, "catapult", 1)], boss: true, siege: true)
+        case "siegeend": fight(6, "normal", 60, squad, siege: true) { $0.quit() }
         case "first": app.play()
         case "win": fight(1, "easy", 5, squad) { b in let g = b.g; g.lives = 20; g.wave = g.waves.count; g.spawns = []; g.enemies = [] }
         case "pause": fight(2, "normal", 20, squad) { $0.pause(true) }

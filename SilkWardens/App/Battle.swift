@@ -7,7 +7,7 @@ enum Menu { case none, free(Pad), unit(Pad) }
 /// One battle on the screen: time, touches, skills, windows (port of BattleScreen.kt)
 final class BattleCtl: NSObject, ObservableObject {
     unowned let app: App
-    let city: Int, diff: String, clock = Clock(), render = Render()
+    let city: Int, diff: String, siege: Bool, clock = Clock(), render = Render()
     private(set) var g: Game
     private(set) var ui = BUi(), menu = Menu.none, paused = false, speed = 1, cards: [String]?, cardsTitle = "", ask = false, result: BattleResult?, toast: String?
     private var link: CADisplayLink?, last = 0.0, acc = 0.0, hud = 0.0, overAt = 0.0, toastUntil = 0.0
@@ -15,12 +15,15 @@ final class BattleCtl: NSObject, ObservableObject {
     private var zoom = 1.0, panX = 0.0, panY = 0.0
     var zoomValue: Double { zoom }
 
-    init(_ app: App, _ city: Int, _ diff: String) {
-        self.app = app; self.city = city; self.diff = diff; g = Game(diff, app.meta.kit(city)); super.init()
+    init(_ app: App, _ city: Int, _ diff: String, siege: Bool = false) {
+        self.app = app; self.city = city; self.diff = diff; self.siege = siege; g = Game(diff, app.meta.kit(city, siege: siege)); super.init()
+        tut = firstTut; awake()
         Gfx.preload([Render.mapName(city), "units", "fort", "hero", "camel_walk", "wall", "pot", "stake", "stakes_0", "stakes_1", "stakes_2"]); warm()
         link = CADisplayLink(target: self, selector: #selector(tick)); link!.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60); link!.add(to: .main, forMode: .common)
     }
-    func stop() { link?.invalidate(); link = nil }
+    func stop() { link?.invalidate(); link = nil; UIApplication.shared.isIdleTimerDisabled = false }
+    /// the screen does not go dark while the battle is running
+    private func awake() { UIApplication.shared.isIdleTimerDisabled = !paused && overAt == 0 }
     private func warm() { let w = g.wave; if w < g.waves.count { Gfx.preload(Render.sheets(Core.waveInfo(g, w).map { $0.0 })) } }
     func background() { if g.wave > 0 && g.over == nil && !paused { pause(true) } }
     func changed() { objectWillChange.send() }
@@ -34,8 +37,9 @@ final class BattleCtl: NSObject, ObservableObject {
             g.events.removeAll()
         }
         if !paused { render.advance(dt * Double(speed)) }
-        if g.over != nil && overAt == 0 { overAt = now; cancel(); app.audio.setTrack(""); let r = app.meta.finish(g); DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { self.result = r; self.changed() } }
-        if cards == nil && !paused && g.over == nil && Core.canCallWave(g) && !Shots.active {
+        if g.over != nil && overAt == 0 { overAt = now; awake(); if tut >= 0 { endTut() }; cancel(); app.audio.setTrack(""); let r = app.meta.finish(g); DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { self.result = r; self.changed() } }
+        guide()
+        if !(0..<3).contains(tut) && cards == nil && !paused && g.over == nil && Core.canCallWave(g) && !Shots.active {
             let fresh = Core.waveInfo(g, g.wave).map { $0.0 }.filter { !app.meta.data.seen.contains($0) }
             if !fresh.isEmpty { app.meta.see(fresh); info(fresh, Str.t(fresh.count > 1 ? "newEnemies" : "newEnemy")) }
         }
@@ -107,7 +111,7 @@ final class BattleCtl: NSObject, ObservableObject {
     func drop() { let t = ui.dragType, p = ui.dragPad; cancel(); if let t = t, let p = p { put(p, t) } }
 
     // ---------- buttons ----------
-    func pause(_ v: Bool) { paused = v; cancel(); app.audio.setQuiet(v); changed() }
+    func pause(_ v: Bool) { paused = v; cancel(); awake(); app.audio.setQuiet(v); changed() }
     func faster() { speed = speed % 3 + 1; app.audio.play("tab"); changed() }
     func call() { if Core.callWave(g) { menu = .none; changed() } }
     func mode(_ m: String) {
@@ -122,7 +126,78 @@ final class BattleCtl: NSObject, ObservableObject {
     func closeCards() { cards = nil; pause(false) }
     func askExit(_ v: Bool) { ask = v; pause(v) }
     func restart() {
-        g = Game(diff, app.meta.kit(city)); result = nil; overAt = 0; ask = false; speed = 1; zoom = 1; panX = 0; panY = 0; acc = 0; warm(); app.audio.setTrack("camp"); pause(false)
+        g = Game(diff, app.meta.kit(city, siege: siege)); result = nil; overAt = 0; doubled = false; tut = firstTut; ask = false; speed = 1; zoom = 1; panX = 0; panY = 0; acc = 0; warm(); app.audio.setTrack("camp"); pause(false)
+    }
+    /// leaving a siege ends it, and the beaten waves are paid for
+    func quit() { if siege && g.beaten > 0 && g.over == nil { ask = false; pause(false); g.over = "lose" } else { app.leave(next: false) } }
+    // ---------- the reward twice for a voluntary video ----------
+    private(set) var doubled = false
+    func double() {
+        guard let r = result, !doubled else { return }
+        AdManager.showRewarded { if self.doubled { return }; self.doubled = true; self.app.meta.addCoins(r.coins); self.app.audio.play("coin"); self.changed() }
+    }
+    // ---------- training in the first battle: one short task at a time, the battle itself does not change ----------
+    static let TUT = 7 // 0 first fighter, 1 second one, 2 spikes, 3 start, 4 arrow rain, 5 stronger weapon, 6 fire pot
+    private(set) var tut = -1
+    private var firstTut: Int { city == 1 && !siege && app.meta.needsTut ? 0 : -1 }
+    func endTut() { tut = -1; app.meta.endTut(); changed() }
+    /// a fighter that can get a stronger weapon for the coins at hand
+    private var forSwap: Pad? {
+        g.pads.first { p in
+            guard let u = p.unit else { return false }
+            return g.weapons[u.type]!.contains { let c = Core.swapCost(u, $0); return c > 0 && g.coins >= c }
+        }
+    }
+    private func done(_ n: Int) -> Bool {
+        let units = g.pads.filter { $0.unit != nil }.count
+        switch n {
+        case 0: return units >= 1
+        case 1: return units >= 2 || g.wave > 0 || !g.squads.contains { Core.placeCost(g, $0) <= g.coins }
+        case 2: return g.stats.stakes > 0 || g.wave > 0 || g.stakesStock <= 0
+        case 3: return g.wave > 0
+        case 4: return g.stats.rain > 0
+        case 5: return g.stats.swaps > 0 || g.wave >= 4
+        default: return g.stats.pot > 0 || g.potStock <= 0
+        }
+    }
+    private func guide() {
+        while tut >= 0 && done(tut) { tut += 1; if tut >= BattleCtl.TUT { endTut() } }
+        ui.hint = mark
+    }
+    /// the text of the step, nil while its moment has not come yet
+    var lesson: String? {
+        if tut < 0 || g.over != nil { return nil }
+        if case .none = menu {} else { return nil }
+        let m = ui.mode
+        switch tut {
+        case 2: return Str.t(m == "stakes" ? "tut_2b" : "tut_2")
+        case 4: return m == "rain" ? Str.t("tut_4b") : g.rainCharge >= 1 && g.enemies.count >= 3 ? Str.t("tut_4") : nil
+        case 5: return forSwap != nil ? Str.t("tut_5") : nil
+        case 6: return m == "pot" ? Str.t("tut_6b") : g.enemies.count >= 5 ? Str.t("tut_6") : nil
+        default: return Str.t("tut_\(tut)")
+        }
+    }
+    /// the place on the field to point at
+    private var mark: (Double, Double)? {
+        if lesson == nil { return nil }
+        let m = ui.mode
+        switch tut {
+        case 0: return g.pads.count > 2 ? (g.pads[2].x, g.pads[2].y) : nil
+        case 1: return g.pads.first { $0.unit == nil }.map { ($0.x, $0.y) }
+        case 2: return m == "stakes" ? (11.5, 4.4) : nil
+        case 4, 6:
+            if m == nil { return nil }
+            let front = g.enemies.filter { $0.x > 0.5 && $0.x < 15 && $0.y > 0.5 && $0.y < 8.5 }.max { $0.d < $1.d }
+            return front.map { ($0.x, $0.y) }
+        case 5: return forSwap.map { ($0.x, $0.y) }
+        default: return nil
+        }
+    }
+    /// the button that blinks now
+    func hot(_ name: String) -> Bool {
+        if lesson == nil || ui.mode != nil { return false }
+        let want = [2: "stakes", 3: "start", 4: "rain", 6: "pot"][tut]
+        return want == name && Int(CACurrentMediaTime() * 2.5) % 2 == 0
     }
     /// a tip about a skill stays for six seconds, once in a battle, and does not cover the road any longer
     private var tips = [String: Double]()
@@ -133,7 +208,7 @@ final class BattleCtl: NSObject, ObservableObject {
     }
     /// a tip for a beginner, one at a time
     var hint: String? {
-        if g.over != nil { return nil }
+        if g.over != nil || lesson != nil { return nil }
         if ui.mode == "rain" || ui.mode == "pot" { return Str.t("pickPoint") }
         if ui.mode == "stakes" { return Str.t("pickRoad") }
         if ui.place != nil { return Str.t("pickPad") }
@@ -220,7 +295,7 @@ struct BattleView: View {
                 HStack(spacing: 9) {
                     HStack(spacing: 3) { Sym("heart.fill", 14, Gfx.hex("#ff4f45")); Txt("\(Int(g.lives))", 16, .white, .bold) }
                     HStack(spacing: 3) { Coin(s: 15); Txt("\(Int(g.coins))", 16, .white, .bold) }
-                    Txt("\(Str.t("wave")) \(g.wave)/\(g.waves.count)", 14, .white, .bold)
+                    Txt(g.endless ? "\(Str.t("wave")) \(g.wave)" : "\(Str.t("wave")) \(g.wave)/\(g.waves.count)", 14, .white, .bold)
                     if let l = left { HStack(spacing: 2) { Sym("timer", 12, Pal.sand); Txt(time(l), 14, .white, .bold).monospacedDigit() } }
                 }.lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 36).background(RoundedRectangle(cornerRadius: 9).fill(Gfx.rgba(42, 26, 14, 0.85)).overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Pal.gold, lineWidth: 1.6)))
                 Spacer(minLength: 0)
@@ -234,6 +309,7 @@ struct BattleView: View {
                 }
             }
             Spacer(minLength: 0)
+            if ctl.toast == nil, let t = ctl.lesson { lesson(t) }
             if let t = ctl.toast ?? ctl.hint { Txt(t, 14, ctl.toast != nil ? .white : Pal.sun, .bold).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(Color.black.opacity(0.72))).padding(.bottom, 6).allowsHitTesting(false) }
             HStack(alignment: .bottom, spacing: 5) {
                 ForEach(g.squads, id: \.self) { squad($0) }
@@ -245,9 +321,17 @@ struct BattleView: View {
             }
         }.padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 6)
     }
+    private func lesson(_ t: String) -> some View {
+        HStack(spacing: 10) {
+            Txt("\(ctl.tut + 1)/\(BattleCtl.TUT)", 14, Pal.sun, .heavy)
+            Txt(t, 15, .white, .bold).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Btn(Str.t("tutSkip"), .flat, size: 11, minH: 30, pad: 8) { ctl.endTut() }.fixedSize()
+        }.padding(.horizontal, 12).padding(.vertical, 7).background(RoundedRectangle(cornerRadius: 14).fill(Pal.lapis.opacity(0.95)).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Pal.gold, lineWidth: 2)))
+            .frame(maxWidth: 560).padding(.bottom, 6)
+    }
     private var wave: some View {
         VStack(spacing: 3) {
-            Btn(.red, minH: 36, pad: 12, { ctl.call() }) { Txt(g.wave == 0 ? Str.t("start") : "\(Str.t("next")) +\(Int(Core.earlyBonus(g)))", 14, .white, .bold).lineLimit(1) }.fixedSize()
+            Btn(ctl.hot("start") ? .on : .red, minH: 36, pad: 12, { ctl.call() }) { Txt(g.wave == 0 ? Str.t("start") : "\(Str.t("next")) +\(Int(Core.earlyBonus(g)))", 14, .white, .bold).lineLimit(1) }.fixedSize()
             HStack(spacing: 3) {
                 ForEach(Core.waveInfo(g, g.wave), id: \.0) { t, n in
                     Button { ctl.info([t], Str.t("e_\(t)")) } label: {
@@ -264,7 +348,7 @@ struct BattleView: View {
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global).onChanged { v in if hypot(v.translation.width, v.translation.height) > 10 { ctl.drag(t, v.location) } }.onEnded { v in if ctl.ui.dragType != nil { ctl.drop() } else { ctl.card(t) } })
     }
     private func skill(_ name: String, _ info: String, _ mode: String, _ on: Bool) -> some View {
-        Btn(ctl.ui.mode == mode ? .on : .brown, enabled: on, minH: 46, pad: 4, { ctl.mode(mode) }) { VStack(spacing: 1) { Txt(name, 10.5, Pal.sand, .semibold).lineLimit(2); Txt(info, 13, Pal.sun, .bold) } }.frame(width: 78)
+        Btn(ctl.ui.mode == mode || ctl.hot(mode) ? .on : .brown, enabled: on, minH: 46, pad: 4, { ctl.mode(mode) }) { VStack(spacing: 1) { Txt(name, 10.5, Pal.sand, .semibold).lineLimit(2); Txt(info, 13, Pal.sun, .bold) } }.frame(width: 78)
     }
     @ViewBuilder private var fence: some View {
         let next = Core.nextFence(g)
@@ -316,7 +400,7 @@ struct BattleView: View {
                 }
             }
         } else if ctl.ask {
-            Panel(width: 340) { VStack(spacing: 10) { Txt(Str.t("leaveQ"), 20, Pal.gold, .heavy); Txt(Str.t("leaveInfo"), 14); Btn(Str.t("resume")) { ctl.askExit(false) }; Btn(Str.t("camp"), .red) { app.leave(next: false) } } }
+            Panel(width: 340) { VStack(spacing: 10) { Txt(Str.t("leaveQ"), 20, Pal.gold, .heavy); Txt(Str.t(ctl.siege ? "leaveSiege" : "leaveInfo"), 14).multilineTextAlignment(.center); Btn(Str.t("resume")) { ctl.askExit(false) }; Btn(Str.t("camp"), .red) { ctl.quit() } } }
         } else if ctl.paused {
             Panel(width: 420) {
                 VStack(spacing: 9) {
@@ -324,7 +408,7 @@ struct BattleView: View {
                     Volume(name: Str.t("music"), icon: "music.note", v: app.audio.music) { app.audio.set(music: $0); ctl.changed() }
                     Volume(name: Str.t("sounds"), icon: "speaker.wave.2.fill", v: app.audio.sound) { app.audio.set(sound: $0); app.audio.play("hit"); ctl.changed() }
                     Btn(Str.t("resume"), .red, size: 17) { ctl.pause(false) }
-                    HStack(spacing: 8) { Btn(Str.t("restart")) { ctl.restart() }; Btn(Str.t("camp")) { app.leave(next: false) } }
+                    HStack(spacing: 8) { Btn(Str.t("restart")) { ctl.restart() }; Btn(Str.t("camp")) { ctl.quit() } }
                 }
             }
         }
@@ -337,14 +421,22 @@ struct BattleView: View {
             Txt(Str.t("t_\(t)"), 11.5, Pal.dim)
         }.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(8).frame(width: 168).background(Plate(look: .flat))
     }
+    @ViewBuilder private func head(_ r: BattleResult, _ win: Bool) -> some View {
+        if ctl.siege {
+            Title(Str.t("siege"), 24); Txt("\(Str.t("siegeWaves")): \(r.waves)", 20, .white, .heavy)
+            if r.kind != "record" { Txt("\(Str.t("best")): \(app.meta.siegeBest)", 13, Pal.dim) }
+        } else { Txt(Str.t(win ? "victory" : "defeat"), 26, Pal.gold, .heavy); Txt("\(Str.city(g.n)) · \(Str.t("diff_\(g.diff.id)"))", 14) }
+    }
     private func end(_ r: BattleResult) -> some View {
         let win = g.over == "win"
         return Panel(width: 480) {
             VStack(spacing: 8) {
-                Txt(Str.t(win ? "victory" : "defeat"), 26, Pal.gold, .heavy); Txt("\(Str.city(g.n)) · \(Str.t("diff_\(g.diff.id)"))", 14)
+                head(r, win)
                 if win { Stars(n: g.stars, size: 28) }
                 HStack(spacing: 6) { Txt("+", 18, Pal.sun, .bold); Price(r.coins, 18); Txt(Str.t("toTreasury"), 15) }
                 Txt(Str.t("result_\(r.kind)"), 12, Pal.dim)
+                if r.coins > 0 && !ctl.doubled && AdManager.canReward { Btn(.on, minH: 42, { ctl.double() }) { HStack(spacing: 8) { Sym("play.rectangle.fill", 16); Txt("×2", 18, .white, .heavy); Txt("+", 16, Pal.sun, .bold); Price(r.coins, 17) } }.frame(width: 230) }
+                if ctl.doubled { HStack(spacing: 6) { Sym("checkmark.circle.fill", 15, Pal.sun); Txt("×2  +", 16, Pal.sun, .heavy); Price(r.coins, 16) } }
                 if let l = r.gift { Txt(Str.t("giftGot"), 15, Pal.sun, .bold); LootView(app: app, loot: l) }
                 HStack(spacing: 8) {
                     if win && g.n < TD.level.levels { Btn(Str.t("toNext"), .red) { app.leave(next: true) } }

@@ -49,8 +49,8 @@ enum AdManager {
     }
 
     /// Interstitial after every third battle, when the player leaves it. Always calls done.
-    static func afterBattle(_ count: Int, _ done: @escaping () -> Void) {
-        guard showsBanner, count % 3 == 0 else { done(); return }
+    static func afterBattle(_ count: Int, skip: Bool = false, _ done: @escaping () -> Void) {
+        guard showsBanner, !skip, count % 3 == 0 else { done(); return }
         guard let ad = inter, let vc = topVC() else { loadInter(); done(); return }
         inter = nil; delegate.closed = { _ in loadInter(); done() }
         ad.fullScreenContentDelegate = delegate; ad.present(from: vc)

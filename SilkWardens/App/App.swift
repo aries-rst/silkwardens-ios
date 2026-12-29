@@ -44,10 +44,14 @@ final class App: ObservableObject {
         guard meta.isOpen(city, diff) else { return }
         audio.play("start"); battle = BattleCtl(self, city, diff); audio.setTrack("camp"); show(.battle)
     }
+    func playSiege() {
+        guard meta.siegeOpen else { return }
+        audio.play("start"); battle = BattleCtl(self, Meta.SIEGE_CITY, "normal", siege: true); audio.setTrack("camp"); show(.battle)
+    }
     /// back to the camp; every third battle ends with an interstitial
     func leave(next: Bool) {
-        let n = meta.countBattle(); battle?.stop()
-        AdManager.afterBattle(n) {
+        let n = meta.countBattle(), watched = battle?.doubled ?? false; battle?.stop()
+        AdManager.afterBattle(n, skip: watched) {
             self.battle = nil; Gfx.free(); if next { self.city = min(self.city + 1, TD.level.levels) }
             if !self.meta.isOpen(self.city, self.diff) { self.diff = "normal" }
             self.audio.setQuiet(false); self.audio.setTrack("camp"); self.show(.camp)
@@ -78,15 +82,15 @@ struct Root: View {
     @ObservedObject var app: App
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Pal.bg1, Pal.bg2], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            if app.screen == .battle { Color.black.ignoresSafeArea() } else { CampScene().ignoresSafeArea() }
             switch app.screen {
             case .splash:
                 VStack(spacing: 10) {
                     PicView("fort").frame(height: 130)
-                    Txt(Str.t("title"), 32, Pal.gold, .heavy).multilineTextAlignment(.center); Txt("ARESTI Labs", 16, Pal.sand)
+                    Title(Str.t("title"), 32).multilineTextAlignment(.center); Txt("ARESTI Labs", 16, Pal.sand)
                 }.padding()
             case .lang:
-                VStack(spacing: 12) { PicView("fort").frame(height: 90); ForEach(Str.langs, id: \.0) { l in Btn(l.1, .brown, size: 19, minH: 48) { app.setLang(l.0) }.frame(width: 260) } }
+                VStack(spacing: 12) { PicView("fort").frame(height: 90); ForEach(Str.langs, id: \.0) { l in Btn(l.1, .brown, size: 19, minH: 48) { app.setLang(l.0) }.frame(width: 260) } }.environment(\.camp, true)
             case .camp: CampView(app: app)
             case .battle: if let b = app.battle { BattleView(app: app, ctl: b).id(ObjectIdentifier(b)) }
             }

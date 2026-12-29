@@ -6,10 +6,12 @@ struct Save: Codable {
     var best: [String: Int] = [:], hired: [String: Bool] = [:], level: [String: Int] = [:], skills: [String: [Int]] = [:]
     var owned: [String: [String]] = [:], loadout: [String: [String]] = [:], def: [String: String] = [:], color: [String: Int] = [:]
     var gifts: [Int] = [], seen: [String] = [], stakes = 0.0, pot = 0.0, battles = 0
+    // optional: saves made by the earlier builds do not have them
+    var siege: Int?, tutDone: Bool?
 }
 struct LootItem { let type: String, key: String, color: Int; var result = "new", coins = 0.0 }
 struct Loot { let tier: Int, items: [LootItem], kind: String, count: Int }
-struct BattleResult { let coins: Double, kind: String, gift: Loot? }
+struct BattleResult { let coins: Double, kind: String, gift: Loot?; var waves = 0 }
 
 /// The camp: coins, stars, weapons, skills, chests, supplies (port of Meta.kt)
 final class Meta {
@@ -52,7 +54,26 @@ final class Meta {
     var lastOpen: Int { (1...TD.level.levels).last { levelOpen($0) } ?? 1 }
     func isOpen(_ n: Int, _ d: String) -> Bool { let need = TD.diff(d).needs; return levelOpen(n) && (need == "" || stars(n, need) > 0) }
     func value(_ n: Int, _ d: String, _ count: Int) -> Double { count == 0 ? 0 : jround(TD.data.reward.table[d]![count - 1] * TD.data.reward.factorTable[n - 1]) }
+    /// the most a win gives here now: with 3 stars, or for a repeat when they are already there
+    func offer(_ n: Int, _ d: String) -> Double { let old = stars(n, d); return old >= 3 ? jround(value(n, d, 3) * TD.data.reward.repeat[d]!) : value(n, d, 3) - value(n, d, old) }
+
+    // ---------- siege ----------
+    /// the siege always goes on one map (Samarkand), so that records can be compared
+    static let SIEGE_CITY = 6, SIEGE_AFTER = 3
+    var siegeOpen: Bool { levelDone(Meta.SIEGE_AFTER) }
+    var siegeBest: Int { data.siege ?? 0 }
+    func siegeReward(_ waves: Int) -> Double { var s = 0.0; for i in 0..<max(0, waves) { s += 40 + 14 * Double(i + 1) }; return round5(s) }
+    private func finishSiege(_ g: Game) -> BattleResult {
+        let w = g.beaten, coins = siegeReward(w), record = w > siegeBest
+        if record { data.siege = w }
+        data.coins += coins; save()
+        return BattleResult(coins: coins, kind: record ? "record" : "siege", gift: nil, waves: w)
+    }
+    func endTut() { data.tutDone = true; save() }
+    var needsTut: Bool { data.tutDone != true && totalStars == 0 }
+
     func finish(_ g: Game) -> BattleResult {
+        if g.endless { return finishSiege(g) }
         let d = g.diff.id, old = stars(g.n, d), got = g.over == "win" ? g.stars : 0
         var coins = 0.0, kind = "lose"
         if got != 0 {
@@ -83,6 +104,16 @@ final class Meta {
     func resetSkills(_ t: String) { data.skills[t] = data.skills[t]!.map { _ in 0 }; save() }
     var heroCost: Double? { let c = TD.data.heroTraining.costs; return data.hero < c.count ? c[data.hero] : nil }
     @discardableResult func trainHero() -> Bool { guard let c = heroCost, pay(c) else { return false }; data.hero += 1; save(); return true }
+
+    /// something in training can be bought right now (the red dot in the camp)
+    var canTrain: Bool {
+        if let h = heroCost, h <= data.coins { return true }
+        return TD.types.contains { t in
+            if !isHired(t) { return TD.units[t]!.hire <= data.coins }
+            guard let p = skillPrice(t), p <= data.coins else { return false }
+            return data.skills[t]!.indices.contains { skillOpen(t, $0) && data.skills[t]![$0] < T.steps }
+        }
+    }
 
     // ---------- weapons ----------
     func usable(_ t: String, _ k: String) -> Bool { Double(lvl(t)) >= TD.weapon(t, k).level }
@@ -160,7 +191,7 @@ final class Meta {
     func useItem(_ kind: String) { gainItem(kind, -1) }
     func gainItem(_ kind: String, _ n: Double) { if kind == "stakes" { data.stakes = max(0, data.stakes + n) } else { data.pot = max(0, data.pot + n) }; save() }
 
-    func kit(_ n: Int) -> Kit {
-        Kit(n: n, squads: squads, skills: data.skills, rank: data.level, hero: data.hero, color: data.color, stakes: data.stakes, pot: data.pot, weapons: data.loadout, def: data.def)
+    func kit(_ n: Int, siege: Bool = false) -> Kit {
+        Kit(n: n, squads: squads, skills: data.skills, rank: data.level, hero: data.hero, color: data.color, stakes: data.stakes, pot: data.pot, weapons: data.loadout, def: data.def, siege: siege)
     }
 }

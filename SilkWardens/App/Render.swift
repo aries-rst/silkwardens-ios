@@ -5,6 +5,8 @@ struct BUi {
     var mode: String?, mouse: (Double, Double)?, rainOn = false
     var dragType: String?, dragMoved = false, dragPad: Pad?
     var place: String?, preview: (Double, Double, Double)?, selected: (Double, Double)?
+    /// training: the place to tap
+    var hint: (Double, Double)?
 }
 private final class Fx {
     let kind: String; var x, y: Double; let life: Double
@@ -312,6 +314,7 @@ final class Render {
         for s in g.shots { shot(c, s) }
         for f in fx where f.kind != "body" { effect(c, f) }
 
+        if let h = ui.hint { pointer(c, h) }
         if let t = ui.dragType, ui.dragMoved, let m = ui.mouse {
             let x = ui.dragPad?.x ?? m.0, y = ui.dragPad?.y ?? m.1
             circle(c, x, y, Core.unitStats(g, t, g.def[t]!).range, ui.dragPad != nil ? (120, 255, 160) : (255, 255, 255)); fighter(at(c, x * U, y * U + 6), t)
@@ -325,6 +328,14 @@ final class Render {
         }
         if ui.rainOn { for r in g.rains where r.follow { circle(c, r.x, r.y, TD.skill.arrowRain.radius, (255, 220, 100)) } }
         if side > 0 { for x in [-side - 4, W] { c.fill(Path(CGRect(x: x, y: -4, width: side + 4, height: H + 8)), with: .color(Gfx.rgba(30, 18, 9, 0.8))) } }
+    }
+    /// training: a ring and a bouncing arrow over the place to tap
+    private func pointer(_ c: C, _ p: (Double, Double)) {
+        let x = p.0 * Render.U, y = p.1 * Render.U, s = sin(CACurrentMediaTime() * 6), top = y - 78 - abs(s) * 16
+        c.stroke(box(x, y, 46 + 5 * s, 32 + 4 * s), with: .color(Gfx.hex("#ffe27a")), lineWidth: 5)
+        var q = Path(); q.move(to: CGPoint(x: x - 11, y: top - 34))
+        for (dx, dy) in [(11.0, -34.0), (11, 0), (25, 0), (0, 30), (-25, 0), (-11, 0)] { q.addLine(to: CGPoint(x: x + dx, y: top + dy)) }
+        q.closeSubpath(); c.fill(q, with: .color(Gfx.hex("#f2c14e"))); c.stroke(q, with: .color(Gfx.hex("#3b2a1a")), lineWidth: 3)
     }
     private func enemy(_ c: C, _ g: Game, _ e: Enemy) {
         let U = Render.U, t = e.def.id, b = e.def, (shadow, top) = Render.shadowTop(t), x = e.x * U, y = e.y * U + 12

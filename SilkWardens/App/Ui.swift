@@ -2,9 +2,17 @@ import SwiftUI
 
 enum Pal {
     static let gold = Gfx.hex("#e0b04a"), sun = Gfx.hex("#ffdf55"), sand = Gfx.hex("#f4e8cd"), dim = Gfx.hex("#cbb994"), bg1 = Gfx.hex("#5b391b"), bg2 = Gfx.hex("#2f1c0c"), panel = Gfx.rgba(42, 26, 14, 0.94), turq = Gfx.hex("#7fffd4"), bad = Gfx.hex("#ff6a55")
+    static let lapis = Gfx.hex("#0e2a35"), edge = Gfx.hex("#c9973a"), shine = Gfx.hex("#f2c14e"), parch = Gfx.hex("#f3e6c8"), ink = Gfx.hex("#3b2a1a"), teal = Gfx.hex("#1f6f7a"), fire = Gfx.hex("#c8431e")
     static let tint = [Gfx.hex("#e39a56"), Gfx.hex("#dbe4ec"), Gfx.hex("#ffd24a")]
 }
 func Txt(_ s: String, _ size: CGFloat = 14, _ color: Color = Pal.sand, _ w: Font.Weight = .regular) -> Text { Text(verbatim: s).font(.system(size: size, weight: w)).foregroundColor(color) }
+
+/// a heading in the style of an old book
+func Title(_ s: String, _ size: CGFloat = 16, _ color: Color = Pal.shine) -> Text { Text(verbatim: s).font(.system(size: size, weight: .bold, design: .serif)).foregroundColor(color) }
+
+/// Inside the camp the buttons and windows have the colours of night tiles instead of wood
+private struct CampKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues { var camp: Bool { get { self[CampKey.self] } set { self[CampKey.self] = newValue } } }
 
 enum Look { case brown, red, on, flat }
 /// Brown, red (main) or chosen button with a gold rim, as in the first version of the game
@@ -23,8 +31,17 @@ extension Btn where L == Text {
 struct Press: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.multilineTextAlignment(.center).minimumScaleFactor(0.6).scaleEffect(c.isPressed ? 0.96 : 1).brightness(c.isPressed ? 0.08 : 0) } }
 struct Plate: View {
     var look = Look.brown, r: CGFloat = 9
+    @Environment(\.camp) private var camp
+    private var colors: (String, String) {
+        switch look {
+        case .red: return camp ? ("#d04e26", "#a5350f") : ("#c9432b", "#8b2114")
+        case .on: return camp ? ("#2b8a97", "#1f6f7a") : ("#c9432b", "#8b2114")
+        case .flat: return camp ? ("#33464f", "#26363d") : ("#4d3f30", "#3a2f24")
+        case .brown: return camp ? ("#24596b", "#17414f") : ("#8a5a2e", "#5f3a19")
+        }
+    }
     var body: some View {
-        let red = look == .red || look == .on, a = red ? "#c9432b" : look == .flat ? "#4d3f30" : "#8a5a2e", b = red ? "#8b2114" : look == .flat ? "#3a2f24" : "#5f3a19"
+        let (a, b) = colors
         RoundedRectangle(cornerRadius: r).fill(LinearGradient(colors: [Gfx.hex(a), Gfx.hex(b)], startPoint: .top, endPoint: .bottom))
             .overlay(RoundedRectangle(cornerRadius: r).strokeBorder(look == .on ? Pal.turq : look == .flat ? Gfx.hex("#8f7c5c") : Pal.gold, lineWidth: 1.6))
     }
@@ -38,6 +55,7 @@ func Sym(_ n: String, _ s: CGFloat = 17, _ c: Color = .white) -> some View { Ima
 
 /// A window in the middle of the screen
 struct Panel<V: View>: View {
+    @Environment(\.camp) private var camp
     var width: CGFloat = 460; let close: (() -> Void)?; let v: V
     init(width: CGFloat = 460, close: (() -> Void)? = nil, @ViewBuilder _ v: () -> V) { self.width = width; self.close = close; self.v = v() }
     var body: some View {
@@ -46,7 +64,7 @@ struct Panel<V: View>: View {
                 Color.black.opacity(0.6).ignoresSafeArea().onTapGesture { close?() }
                 ViewThatFits(in: .vertical) { v.padding(16); ScrollView(showsIndicators: true) { v.padding(16) } }
                     .frame(width: min(width, z.size.width - 24)).frame(maxHeight: z.size.height - 16).fixedSize(horizontal: false, vertical: true)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Pal.panel).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Pal.gold, lineWidth: 2)))
+                    .background(RoundedRectangle(cornerRadius: 16).fill(camp ? Pal.lapis : Pal.panel).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Pal.gold, lineWidth: 2)))
                     .overlay(alignment: .topTrailing) { if let c = close { Button(action: c) { Sym("xmark", 14).frame(width: 34, height: 34).background(Circle().fill(Gfx.hex("#8b2114")).overlay(Circle().strokeBorder(Pal.gold, lineWidth: 1.5))) }.offset(x: 9, y: -7) } }
             }.frame(width: z.size.width, height: z.size.height)
         }

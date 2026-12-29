@@ -1,3 +1,10 @@
-battle_ru
-settings_ru
-win_ru
+camp_ru
+arsenal_ru
+chests_ru
+train_ru
+items_uz
+first_ru
+siege_ru
+siegeend_ru
+settings_en
+battle_en

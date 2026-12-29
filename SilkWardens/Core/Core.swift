@@ -53,19 +53,23 @@ struct Ev { var type: String, x = 0.0, y = 0.0, tx = 0.0, ty = 0.0, r = 0.0, n =
 /// What the squads take into battle
 struct Kit {
     var n = 1, squads: [String] = TD.types, skills: [String: [Int]] = [:], rank: [String: Int] = [:], hero = 0, color: [String: Int] = [:]
-    var stakes = TD.skill.stakes.start, pot = TD.skill.pot.start, weapons: [String: [String]] = [:], def: [String: String] = [:]
+    var stakes = TD.skill.stakes.start, pot = TD.skill.pot.start, weapons: [String: [String]] = [:], def: [String: String] = [:], siege = false
 }
 struct BattleStats { var built = 0, swaps = 0, stakes = 0, pot = 0, rain = 0, kills = 0, early = 0, fenceBought = 0, damage: [String: Double] = [:], leaks: [Int] = [], dropCoins = 0.0 }
 
 final class Game {
     let paths: [RoadPath], weapons: [String: [String]], def: [String: String], squads: [String], n: Int, diff: Level.Diff, coinK: Double
-    let waves: [Wave], skills: [String: [Int]], heroLvl: Int, color: [String: Int], rank: [String: Int], pads: [Pad], fenceD: Double
+    private(set) var waves: [Wave]; let endless: Bool, skills: [String: [Int]], heroLvl: Int, color: [String: Int], rank: [String: Int], pads: [Pad], fenceD: Double
     var coins: Double, lives: Double, stakesStock: Double, potStock: Double, hero: HeroState
     var flip = 0, time = 0.0, wave = 0, countdown: Double?, spawns: [Spawn] = [], over: String?, stars = 0
     var enemies: [Enemy] = [], shots: [Shot] = [], rains: [Rain] = [], stakes: [Stake] = [], pots: [Pot] = [], zones: [Zone] = [], caravan: Caravan?, caravanIn: Double?
     var events: [Ev] = [], nextId = 1, fence: Fence?, rainCharge = 1.0, focus: Int?, stats = BattleStats()
     var random: () -> Double = { Double.random(in: 0..<1) }
     var path: RoadPath { paths[0] }
+    /// waves fully beaten (for the siege reward)
+    var beaten: Int { wave > 0 && spawns.isEmpty && enemies.isEmpty ? wave : max(0, wave - 1) }
+    /// the siege never runs out of waves
+    func grow() { waves.append(Core.siegeWave(waves.count)) }
 
     init(_ diffId: String, _ kit: Kit) {
         let level = TD.level
@@ -81,10 +85,11 @@ final class Game {
         }
         weapons = ws; def = df; stakesStock = kit.stakes; potStock = kit.pot; squads = kit.squads
         let pn = n - 1 < level.padsByCity.count && level.padsByCity[n - 1] != 0 ? level.padsByCity[n - 1] : 11
-        pads = route.pads.prefix(pn).enumerated().map { Pad($0.offset, $0.element[0], $0.element[1]) }
-        coins = level.startCoins.base + level.startCoins.step * (Double(n) / level.startCoins.every).rounded(.down)
-        coinK = 1 + level.killGrow * Double(n - 1); lives = level.lives
-        waves = Core.levelWaves(n, diff.extra); skills = kit.skills; heroLvl = kit.hero; color = kit.color; rank = kit.rank
+        pads = route.pads.prefix(kit.siege ? Core.SIEGE_PADS : pn).enumerated().map { Pad($0.offset, $0.element[0], $0.element[1]) }
+        endless = kit.siege
+        coins = kit.siege ? Core.SIEGE_COINS : level.startCoins.base + level.startCoins.step * (Double(n) / level.startCoins.every).rounded(.down)
+        coinK = kit.siege ? 1 : 1 + level.killGrow * Double(n - 1); lives = level.lives
+        waves = kit.siege ? (0..<5).map { Core.siegeWave($0) } : Core.levelWaves(n, diff.extra); skills = kit.skills; heroLvl = kit.hero; color = kit.color; rank = kit.rank
         hero = HeroState(x: level.castle.hero[0], y: level.castle.hero[1])
         fenceD = Core.roadDistance(paths[0], level.fence.at[0], level.fence.at[1])
     }
@@ -251,11 +256,26 @@ enum Core {
         return true
     }
 
+    // ---------- siege (endless mode) ----------
+    static let SIEGE_PADS = 12, SIEGE_COINS = 200.0
+    private static let SIEGE_BOSSES = ["commander", "giant_shield", "giant_mace", "general", "chief"]
+    /// siege wave j (from 0): the campaign waves in a circle, more enemies and health each time, a boss every 10th wave
+    static func siegeWave(_ j: Int) -> Wave {
+        let L = TD.level, T = L.waves + L.extraWaves
+        let tpl = j < 6 ? T[j] : T[2 + (j - 6) % (T.count - 2)]
+        let city = 1 + Double(j) * 1.2
+        func allowed(_ t0: String) -> String { var t = t0; while (L.unlock[t] ?? 0) > city { t = L.instead[t]! }; return t }
+        let size = Double(min(45, 10 + j * 3 / 2)), base = tpl.groups.reduce(0) { $0 + $1.n }
+        var out = tpl.groups.map { Group(type: allowed($0.type), n: max(1, jround($0.n * size / base)), gap: $0.gap, t: $0.t) }
+        if j % 10 == 9 { out.append(Group(type: SIEGE_BOSSES[(j / 10) % SIEGE_BOSSES.count], n: 1, gap: 1, t: 8)) }
+        return Wave(hp: 1.2 * pow(1.13, Double(j)), groups: out)
+    }
+
     // ---------- enemies on the way ----------
     static func canCallWave(_ g: Game) -> Bool { g.over == nil && g.wave < g.waves.count && (g.wave == 0 || g.countdown != nil) }
     static func earlyBonus(_ g: Game) -> Double { g.countdown.map { $0.rounded(.up) * TD.level.earlyBonusPerSec } ?? 0 }
     static func waveGroups(_ g: Game, _ i: Int) -> [Group] {
-        if let boss = TD.level.bossByCity[String(g.n)], i == g.waves.count - 1 { return g.waves[i].groups + [Group(type: boss, n: 1, gap: 1, t: 8)] }
+        if !g.endless, let boss = TD.level.bossByCity[String(g.n)], i == g.waves.count - 1 { return g.waves[i].groups + [Group(type: boss, n: 1, gap: 1, t: 8)] }
         return g.waves[i].groups
     }
     static func waveInfo(_ g: Game, _ i: Int) -> [(String, Int)] {
@@ -271,9 +291,10 @@ enum Core {
     }
     static func startWave(_ g: Game) {
         let w = g.waves[g.wave], side = waveSide(g, g.wave)
-        for gr in waveGroups(g, g.wave) { g.spawns.append(Spawn(type: gr.type, left: gr.n, gap: gr.gap, t: gr.t, mult: w.hp * g.diff.hp, wave: g.wave, side: side)) }
+        for gr in waveGroups(g, g.wave) { g.spawns.append(Spawn(type: gr.type, left: gr.n, gap: gr.gap, t: gr.t, mult: w.hp * (g.endless ? 1 : g.diff.hp), wave: g.wave, side: side)) }
+        if g.endless { g.grow() }
         g.wave += 1; g.countdown = nil; g.stats.leaks.append(0)
-        if TD.level.caravan.waves.contains(g.wave) { g.caravanIn = TD.level.caravan.delay }
+        if g.endless ? g.wave % 4 == 2 : TD.level.caravan.waves.contains(g.wave) { g.caravanIn = TD.level.caravan.delay }
         g.events.append(Ev(type: "wave", n: Double(g.wave)))
     }
     @discardableResult static func callWave(_ g: Game) -> Bool {
@@ -292,8 +313,7 @@ enum Core {
     }
     static func moveRain(_ g: Game, _ x: Double, _ y: Double) { for r in g.rains where r.follow { r.x = x; r.y = y } }
     static func releaseRain(_ g: Game) {
-        for r in g.rains where r.follow && r.fired == 0 { g.rainCharge += r.charge; g.stats.rain -= 1 }
-        g.rains.removeAll { $0.follow }
+        for r in g.rains { r.follow = false } // the finger is up: the rest falls at the last point
     }
     static func canPlaceStakes(_ g: Game, _ x: Double, _ y: Double) -> (Double, Double)? {
         let r = nearestAny(g, x, y)
@@ -669,7 +689,7 @@ enum Core {
         if g.wave > 0 && g.wave < g.waves.count && g.spawns.isEmpty {
             if let c = g.countdown { g.countdown = c - dt; if c - dt <= 0 { startWave(g) } } else { g.countdown = TD.level.waveCountdown }
         }
-        if g.wave == g.waves.count && g.spawns.isEmpty && g.enemies.isEmpty {
+        if !g.endless && g.wave == g.waves.count && g.spawns.isEmpty && g.enemies.isEmpty {
             g.over = "win"; let st = TD.level.stars
             g.stars = g.lives >= st[0] ? 3 : g.lives >= st[1] ? 2 : 1
             g.events.append(Ev(type: "over"))
