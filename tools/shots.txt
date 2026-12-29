@@ -1,11 +1,1 @@
 camp_ru
-camp_en
-siege_ru
-siege_en
-arsenal_ru
-arsenal_en
-chests_ru
-chests_en
-train_ru
-train_en
-se.train_ru
