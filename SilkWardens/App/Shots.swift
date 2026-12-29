@@ -20,7 +20,7 @@ enum Shots {
         let x = s.split(separator: "_").map(String.init); if x.count < 2 { return }
         app.audio.set(music: 0, sound: 0); app.setLang(x[1])
         let m = app.meta
-        if x[0] == "start" || x[0] == "first" { m.reset() } else {
+        if x[0] == "start" || ["first", "tutor", "tutrain"].contains(x[0]) { m.reset() } else {
             // a camp in the middle of the campaign
             m.reset(); m.addCoins(400000); for t in TD.types { m.hire(t); for i in 0..<14 { m.learn(t, [0, 3, 0, 3, 0, 3, 1, 4, 1, 4, 1, 4, 2, 5][i]) } }
             for i in 0..<16 { _ = m.buyCrate(i % 3) }
@@ -58,7 +58,13 @@ enum Shots {
         case "enemy": app.city = 7; app.play(); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { app.battle?.info(["shield", "iron", "horsearcher", "chariot"], Str.t("newEnemies")) }
         case "siege": fight(6, "normal", 400, squad + [(7, "flamer", 1), (8, "archer", 2), (9, "catapult", 1)], boss: true, siege: true)
         case "siegeend": fight(6, "normal", 60, squad, siege: true) { $0.quit() }
-        case "first": app.play()
+        case "first", "tutor", "tutrain":
+            app.city = 1; app.play()
+            if x[0] != "first" { DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                guard let g = app.battle?.g else { return }
+                Core.place(g, 2, "archer"); g.coins += 200; Core.place(g, 1, "archer")
+                if x[0] == "tutrain" { g.stats.stakes = 1; Core.callWave(g); for _ in 0..<700 { Core.update(g, 1.0 / 60) }; g.rainCharge = 1 }
+            } }
         case "win": fight(1, "easy", 5, squad) { b in let g = b.g; g.lives = 20; g.wave = g.waves.count; g.spawns = []; g.enemies = [] }
         case "pause": fight(2, "normal", 20, squad) { $0.pause(true) }
         case "zoom": fight(6, "normal", 34, squad) { $0.view(1.9, 700, 220, 0, 0) }

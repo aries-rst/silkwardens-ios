@@ -143,9 +143,16 @@ struct CampView: View {
             squads($unit, hero: false)
             if !m.isHired(unit) { hire(unit) } else {
                 let key = pick[unit] ?? m.data.def[unit]!
-                ScrollView(showsIndicators: false) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) { ForEach(TD.units[unit]!.weapons, id: \.id) { w in card(w, w.id == key) } }
-                }.id(unit)
+                GeometryReader { z in
+                    let list = TD.units[unit]!.weapons, cols = z.size.width < 330 ? 3 : 4, wide = (z.size.width - CGFloat(cols - 1) * 6) / CGFloat(cols)
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(stride(from: 0, to: list.count, by: cols)), id: \.self) { r in
+                                HStack(spacing: 6) { ForEach(list[r..<min(r + cols, list.count)], id: \.id) { w in card(w, w.id == key).frame(width: wide) } }
+                            }
+                        }
+                    }.id(unit)
+                }
                 detail(key)
             }
         }
@@ -160,7 +167,7 @@ struct CampView: View {
             }.padding(5).frame(maxWidth: .infinity).frame(height: 114)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Pal.parch).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(rim, lineWidth: 3)))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white, lineWidth: on ? 2.5 : 0))
-                .overlay(alignment: .topLeading) { if kit { Txt(m.data.def[unit] == w.id ? "★ " + Str.t("isDef") : Str.t("taken"), 9, .white, .bold).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Pal.teal)).padding(4) } }
+                .overlay(alignment: .topLeading) { if kit { Txt(m.data.def[unit] == w.id ? "★ " + Str.t("isDef") : Str.t("taken"), 9, .white, .bold).lineLimit(1).fixedSize().padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Pal.teal)).padding(4) } }
         }.buttonStyle(Press())
     }
     private func stat(_ name: String, _ v: Double, _ top: Double) -> some View {
@@ -282,11 +289,11 @@ private struct BattleTab: View {
             ScrollViewReader { to in
                 ScrollView(.horizontal, showsIndicators: false) {
                     ZStack(alignment: .topLeading) {
-                        HStack(spacing: 0) { ForEach(1...n, id: \.self) { Color.clear.frame(width: BattleTab.STEP, height: 1).id($0) } }.padding(.leading, 10)
+                        HStack(spacing: 0) { ForEach(1...n, id: \.self) { Color.clear.frame(width: BattleTab.STEP, height: 1).id("at\($0)") } }.padding(.leading, 10)
                         road(n)
                         ForEach(1...n, id: \.self) { i in city(i).position(x: BattleTab.x(i - 1), y: BattleTab.y(i - 1, h)) }
                     }.frame(width: BattleTab.x(n - 1) + 60, height: h)
-                }.onAppear { to.scrollTo(app.city, anchor: .center) }
+                }.onAppear { to.scrollTo("at\(app.city)", anchor: .center) }
             }
         }.background(Gfx.hex("#e6cf9e")).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Pal.edge, lineWidth: 1.5))
     }
