@@ -5,7 +5,7 @@ import jwt, requests
 KID, ISS, KEY = os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"], os.environ["ASC_KEY"]
 if "BEGIN" not in KEY: KEY = base64.b64decode(KEY).decode()
 B = "https://api.appstoreconnect.apple.com"; BUNDLE = "com.aries-rst.silkwardens.app"; IAP_ID = "com.ariesrst.silkwardens.app.premium"; IAP_PRICE = "2.99"
-SITE = "https://arestilabs.com"; PRIV = SITE + "/privacy"; EDIT = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED")
+SITE = "https://arestilabs.com"; PRIV = SITE + "/privacy"; EDIT = ("PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED")
 bad = []
 def H(): return {"Authorization": "Bearer " + jwt.encode({"iss": ISS, "iat": int(time.time()), "exp": int(time.time()) + 900, "aud": "appstoreconnect-v1"}, KEY, algorithm="ES256", headers={"kid": KID})}
 def call(m, p, body=None, quiet=False):
