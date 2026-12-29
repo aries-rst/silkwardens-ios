@@ -180,7 +180,7 @@ struct CampView: View {
                 stat(Str.t("rate"), s.rate, all.map { $0.rate }.max() ?? 1)
                 stat(Str.t("range"), s.range, all.map { $0.range }.max() ?? 1)
                 Txt("\(Str.t("pierceName")) \(Int((s.pierce * 100).rounded()))% · \(Str.t("inBattle")): \(Int(s.cost))", 11, Pal.dim)
-                if has { actions(t, k, w, c, colors) } else { Key({ app.audio.play("tab"); tab = 2 }) { Txt(Str.t("fromCrates") + " ➜", 13, Pal.ink, .bold) } }
+                if has { actions(t, k, w, c, colors) } else { Key(Pal.shine, { app.audio.play("tab"); tab = 2 }) { Txt(Str.t("fromCrates") + " ➜", 13, Pal.ink, .bold) } }
             }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
         }.frame(width: 214).panel()
     }
