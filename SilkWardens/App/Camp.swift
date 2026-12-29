@@ -264,7 +264,7 @@ struct CampView: View {
         return Button { act(m.learn(t, i), "upgrade") } label: {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) { if !open { Sym("lock.fill", 10, Pal.ink) }; Txt(Str.t("sk_\(name)"), 13, Pal.ink, .bold).lineLimit(1).minimumScaleFactor(0.7) }
-                Txt(open ? Str.t("ski_\(name)") : Str.t("needPrev"), 11, Pal.ink).multilineTextAlignment(.leading).lineLimit(3).minimumScaleFactor(0.75)
+                Txt(open ? Str.t("ski_\(name)") : Str.t("needPrev"), 11, Pal.ink).multilineTextAlignment(.leading).lineLimit(5).minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
                 HStack(spacing: 3) { ForEach(0..<T.steps, id: \.self) { q in RoundedRectangle(cornerRadius: 3).fill(q < n ? Pal.teal : Gfx.hex("#cdb98a")).frame(height: 7) } }
             }.padding(8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
